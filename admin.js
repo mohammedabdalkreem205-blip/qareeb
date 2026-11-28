@@ -25,10 +25,26 @@ async function checkAuth() {
 }
 
 async function loadData() {
+    if (!db) {
+        alert("خطأ: قاعدة البيانات غير متصلة. تأكد من ملف config.js");
+        return;
+    }
+    
     const { data, error } = await db.from("providers").select("*").order("created_at", { ascending: false });
-    if (error) return console.error(error);
+    
+    if (error) {
+        alert("حدث خطأ في جلب البيانات: " + error.message);
+        console.error(error);
+        return;
+    }
     
     allUsers = data || [];
+    
+    // إذا كانت البيانات فارغة حقاً
+    if (allUsers.length === 0) {
+        alert("تنبيه: قاعدة البيانات متصلة بنجاح، ولكن لا يوجد أي مستخدمين مسجلين حتى الآن!");
+    }
+
     $("#totalUsers").textContent = allUsers.length;
     $("#verifiedUsers").textContent = allUsers.filter(u => u.verified).length;
     
