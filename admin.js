@@ -2,6 +2,7 @@ const C = window.QAREEB || {};
 const $ = s => document.querySelector(s);
 const db = (C.SUPABASE_URL && C.SUPABASE_KEY && window.supabase) ? supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY) : null;
 const ADMIN_EMAIL = 'mohammedabdo@qareeb.local';
+const SUDAN_STATES = ["الخرطوم", "الجزيرة", "البحر الأحمر", "كسلا", "القضارف", "سنار", "النيل الأزرق", "النيل الأبيض", "الشمالية", "نهر النيل", "شمال كردفان", "جنوب كردفان", "غرب كردفان", "شمال دارفور", "جنوب دارفور", "شرق دارفور", "غرب دارفور", "وسط دارفور"];
 
 let allUsers = [];
 
@@ -9,7 +10,6 @@ async function checkAuth() {
     if (!db) return;
     const { data: { session } } = await db.auth.getSession();
     
-    // التحقق من أن المستخدم هو الأدمن
     if (!session || session.user.email !== ADMIN_EMAIL) {
         alert("عذراً، هذه الصفحة مخصصة للإدارة فقط!");
         window.location.href = 'index.html';
@@ -17,6 +17,10 @@ async function checkAuth() {
     }
     
     $("#adminName").textContent = "مرحباً، " + session.user.user_metadata.username;
+    
+    // تعبئة قائمة الولايات في نافذة التعديل
+    $("#editState").innerHTML = SUDAN_STATES.map(s => `<option>${s}</option>`).join("");
+    
     loadData();
 }
 
@@ -34,7 +38,7 @@ async function loadData() {
 function renderTable(users) {
     const tbody = $("#usersTableBody");
     if (users.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">لا يوجد مستخدمين مطابقين</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">لا يوجد مستخدمين مطابقين</td></tr>';
         return;
     }
 
@@ -44,12 +48,12 @@ function renderTable(users) {
         
         return `
         <tr>
-            <td><strong>${u.name || 'غير محدد'}</strong><br><small style="color:#888;">${u.state} - ${u.area || ''}</small></td>
+            <td><strong>${u.name || 'غير محدد'}</strong><br><small style="color:#888;">${u.state || ''} - ${u.city || ''}</small></td>
             <td>${u.profession || '-'}</td>
             <td dir="ltr">${u.phone || '-'}</td>
-            <td>${u.city || '-'}</td>
             <td>${statusBadge}</td>
             <td class="actions">
+                <button class="btn-view" onclick="openEditModal('${u.id}')">عرض/تعديل</button>
                 <button class="btn-verify" onclick="toggleVerify('${u.id}', ${u.verified})">${u.verified ? 'إلغاء' : 'توثيق'}</button>
                 <button class="btn-hide" onclick="toggleHide('${u.id}', ${u.hidden})">${u.hidden ? 'إظهار' : 'إخفاء'}</button>
                 <button class="btn-del" onclick="deleteUser('${u.id}')">حذف</button>
@@ -58,6 +62,57 @@ function renderTable(users) {
         `;
     }).join("");
 }
+
+// فتح نافذة التعديل وتعبئة البيانات
+window.openEditModal = (id) => {
+    const user = allUsers.find(u => u.id === id);
+    if (!user) return;
+
+    $("#editId").value = user.id;
+    $("#editName").value = user.name || "";
+    $("#editProf").value = user.profession || "";
+    $("#editPhone").value = user.phone || "";
+    $("#editState").value = user.state || "";
+    $("#editCity").value = user.city || "";
+    $("#editArea").value = user.area || "";
+    $("#editBio").value = user.bio || "";
+
+    $("#editUserDlg").showModal();
+};
+
+// حفظ التعديلات من النافذة
+$("#saveEditBtn").addEventListener("click", async () => {
+    const id = $("#editId").value;
+    const updatedData = {
+        name: $("#editName").value.trim(),
+        profession: $("#editProf").value.trim(),
+        phone: $("#editPhone").value.replace(/\D/g, ""), // إزالة أي رموز
+        state: $("#editState").value,
+        city: $("#editCity").value.trim(),
+        area: $("#editArea").value.trim(),
+        bio: $("#editBio").value.trim()
+    };
+
+    // معالجة رقم الهاتف (إضافة 249 إذا بدأ بـ 0)
+    if (/^0\d{9}$/.test(updatedData.phone)) {
+        updatedData.phone = "249" + updatedData.phone.slice(1);
+    }
+
+    const btn = $("#saveEditBtn");
+    btn.disabled = true; btn.textContent = "جاري الحفظ...";
+
+    const { error } = await db.from("providers").update(updatedData).eq("id", id);
+    
+    btn.disabled = false; btn.textContent = "حفظ التعديلات";
+
+    if (error) {
+        alert("حدث خطأ أثناء الحفظ: " + error.message);
+    } else {
+        $("#editUserDlg").close();
+        loadData(); // إعادة تحميل الجدول بالبيانات الجديدة
+        alert("تم حفظ بيانات المستخدم بنجاح!");
+    }
+});
 
 // التوثيق والإلغاء
 window.toggleVerify = async (id, currentStatus) => {
@@ -78,7 +133,7 @@ window.deleteUser = async (id) => {
     loadData();
 };
 
-// البحث السريع في الجدول
+// البحث السريع
 $("#searchInput").addEventListener("input", (e) => {
     const q = e.target.value.toLowerCase();
     const filtered = allUsers.filter(u => 
@@ -90,17 +145,14 @@ $("#searchInput").addEventListener("input", (e) => {
     renderTable(filtered);
 });
 
-// تصدير البيانات إلى CSV
+// تصدير CSV
 $("#exportBtn").addEventListener("click", () => {
     if (allUsers.length === 0) return alert("لا توجد بيانات لتصديرها");
-    
-    let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // \uFEFF لدعم اللغة العربية في الإكسل
+    let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; 
     csvContent += "الاسم,المهنة,رقم الواتساب,الولاية,المدينة,المنطقة,تاريخ التسجيل\n";
-    
     allUsers.forEach(u => {
         csvContent += `"${u.name || ''}","${u.profession || ''}","${u.phone || ''}","${u.state || ''}","${u.city || ''}","${u.area || ''}","${new Date(u.created_at).toLocaleDateString('ar-EG')}"\n`;
     });
-
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -117,5 +169,4 @@ $("#logoutBtn").addEventListener("click", async (e) => {
     window.location.href = 'index.html';
 });
 
-// تشغيل التحقق عند فتح الصفحة
 checkAuth();
