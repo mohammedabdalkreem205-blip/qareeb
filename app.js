@@ -189,6 +189,7 @@ async function save(){
   let phone=$("#rt").value.replace(/\D/g,"");
   if(/^0\d{9}$/.test(phone))phone="249"+phone.slice(1);
   
+  // مراجعة (1) التحقق من المدخلات
   if(name.length<2)return toast("اكتب اسمك");
   if(profession.length<2)return toast("اكتب مهنتك");
   if(!/^\d{9,15}$/.test(phone))return toast("رقم واتساب غير صحيح");
@@ -201,19 +202,20 @@ async function save(){
 
   let avatar_url = mine?.avatar_url || null;
 
-  // رفع الصورة إذا تم اختيارها
+  // مراجعة (4) رفع الصورة مع حماية ضد الفشل
   if(selectedFile) {
       const fileExt = selectedFile.name.split('.').pop();
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
       const { data: uploadData, error: uploadError } = await db.storage.from('avatars').upload(fileName, selectedFile);
       
       if(uploadError) {
-          toast("فشل رفع الصورة: " + uploadError.message);
-          btn.disabled = false; btn.textContent = "حفظ";
-          return;
+          // بدلاً من إيقاف الحفظ، نعرض تنبيهاً ونكمل بدون صورة
+          console.error("Upload Error:", uploadError);
+          toast("تنبيه: تعذر رفع الصورة، سيتم حفظ البيانات بدونها.");
+      } else {
+          const { data: publicUrlData } = db.storage.from('avatars').getPublicUrl(fileName);
+          avatar_url = publicUrlData.publicUrl;
       }
-      const { data: publicUrlData } = db.storage.from('avatars').getPublicUrl(fileName);
-      avatar_url = publicUrlData.publicUrl;
   }
 
   const {data:usernameData}=await db.from("providers").select("username").eq("user_id",user.id).maybeSingle();
@@ -222,6 +224,7 @@ async function save(){
   
   const rec={name,profession,phone,state,city,area,bio,lat:pos.lat,lng:pos.lng,avatar_url,username};
   
+  // مراجعة (3) حفظ أو تعديل البيانات
   const result=mine
     ?await db.from("providers").update(rec).eq("user_id",user.id)
     :await db.from("providers").insert({...rec,user_id:user.id});
@@ -230,6 +233,7 @@ async function save(){
   
   if(result.error){ console.error(result.error); return toast("تعذّر الحفظ: "+result.error.message); }
   
+  // مراجعة (5) إغلاق النافذة وتحديث البيانات
   $("#regDlg").close();toast("تم الحفظ بنجاح");await load();
 }
 
