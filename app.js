@@ -8,11 +8,9 @@ const ls = {
 };
 const db = (C.SUPABASE_URL && C.SUPABASE_KEY && window.supabase) ? supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY) : null;
 
-// قائمة الولايات السودانية لتغذية القوائم المنسدلة
 const SUDAN_STATES = ["الخرطوم", "الجزيرة", "البحر الأحمر", "كسلا", "القضارف", "سنار", "النيل الأزرق", "النيل الأبيض", "الشمالية", "نهر النيل", "شمال كردفان", "جنوب كردفان", "غرب كردفان", "شمال دارفور", "جنوب دارفور", "شرق دارفور", "غرب دارفور", "وسط دارفور"];
-const DEFAULT_PROS = ["كهربائي", "سباك", "نجار", "حداد", "دهان", "ميكانيكي", "فني تكييف", "بنّاء", "فران", "خياط", "حلاق", "معلم خصوصي", "نجار ألمنيوم", "لحام"];
 
-let rows=[], me=null, prof="", user=null, pos=null, mine=null, authMode="login", selectedFile=null;
+let rows=[], me=null, user=null, pos=null, mine=null, authMode="login", selectedFile=null;
 
 const norm=s=>String(s||"").toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
 const clean=s=>String(s||"").replace(/\s+/g," ").trim();
@@ -28,51 +26,55 @@ async function load(){
     const {data,error,count}=await db.from("providers").select("id,name,profession,phone,city,state,area,bio,lat,lng,avatar_url,verified,hidden", { count: 'exact' }).eq("hidden",false).order("created_at",{ascending:false}).limit(1000);
     if(error){toast("تعذّر تحميل البيانات");rows=[]}else rows=data||[];
     
-    // تحديث عدد المسجلين في الإحصائيات
     if(count !== null) {
         $("#stat-users").textContent = count;
     }
   }else rows=[]; 
   
-  // نظام عد الزوار الحقيقي (من قاعدة البيانات)
-try {
-  const { data: visitCount, error: visitError } = await db.rpc('increment_visits');
-  if (!visitError && visitCount !== null) {
-    $("#stat-visits").textContent = visitCount;
-  } else {
-    console.error("خطأ في جلب عدد الزوار:", visitError);
+  // نظام عد الزوار الحقيقي
+  try {
+    const { data: visitCount, error: visitError } = await db.rpc('increment_visits');
+    if (!visitError && visitCount !== null) {
+      $("#stat-visits").textContent = visitCount;
+    } else {
+      console.error("خطأ في جلب عدد الزوار:", visitError);
+    }
+  } catch (err) {
+    console.error("خطأ غير متوقع:", err);
   }
-} catch (err) {
-  console.error("خطأ غير متوقع:", err);
-}
- 
-  $("#state").innerHTML = '<option value="">كل الولايات</option>' + SUDAN_STATES.map(s => `<option>${esc(s)}</option>`).join("");
-  const cities=[...new Set(rows.map(r=>r.city).filter(Boolean))].sort();
-  $("#city").innerHTML='<option value="">كل المدن</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join("");
+  
   render();
 }
 
 function render(){
-  const q=norm($("#q").value);
-  const state=$("#state").value;
-  const city=$("#city").value;
+  const queryText = $("#q").value.trim();
+  const searchWords = norm(queryText).split(" ").filter(w => w.length > 0);
   
-  const counts={};rows.forEach(r=>counts[r.profession]=(counts[r.profession]||0)+1);
-  const pros=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
-  $("#chips").innerHTML=`<button class="chip ${prof?"":"on"}" data-a="chip" data-v="">الكل<small>${rows.length}</small></button>`+pros.map(([p,n])=>`<button class="chip ${p===prof?"on":""}" data-a="chip" data-v="${esc(p)}">${esc(p)}<small>${n}</small></button>`).join("");
+  // إظهار/إخفاء زر المسح (X)
+  $("#clearSearch").style.display = queryText.length > 0 ? "block" : "none";
+
+  let L=rows.filter(r=>{
+      if (searchWords.length === 0) return true;
+      
+      // تجميع بيانات الشخص في نص واحد للبحث الشامل
+      const fullText = norm(
+          (r.name||"") + " " + 
+          (r.profession||"") + " " + 
+          (r.bio||"") + " " + 
+          (r.state||"") + " " + 
+          (r.city||"") + " " + 
+          (r.area||"")
+      );
+      
+      // التأكد من وجود كل كلمة (بدون ترتيب)
+      return searchWords.every(word => fullText.includes(word));
+  });
   
-  // فلترة دقيقة وسريعة
-  let L=rows.filter(r=>
-      (!prof||r.profession===prof) && 
-      (!state||r.state===state) && 
-      (!city||r.city===city) && 
-      (!q||norm(r.name+" "+r.profession+" "+(r.bio||"")+" "+r.city+" "+(r.area||"")).includes(q))
-  );
-  
+  // ترتيب حسب الأقرب (إذا حدد المستخدم موقعه)
   if(me)L=L.map(r=>({...r,dist:km(me.lat,me.lng,r.lat,r.lng)})).sort((a,b)=>a.dist-b.dist);
   
   $("#info").textContent=(me?"مرتّبة من الأقرب إليك • ":"")+L.length+" نتيجة";
-  $("#list").innerHTML=L.length?L.map(card).join(""): '<div class="empty">لا توجد نتائج مطابقة.</div>';
+  $("#list").innerHTML=L.length?L.map(card).join(""): '<div class="empty">لم نجد أحداً يطابق بحثك، تأكد من كتابة الاسم أو المدينة بشكل صحيح.</div>';
 }
 
 function card(r){
@@ -82,15 +84,12 @@ function card(r){
   const msg=encodeURIComponent("السلام عليكم، وجدتك في منصة قريب وأحتاج خدمة "+r.profession);
   const name=esc(r.name||"صاحب حرفة");
   
-  // عرض الصورة أو الحرف الأول
   const avatarHtml = r.avatar_url 
     ? `<img src="${esc(r.avatar_url)}" class="av" loading="lazy" alt="${name}">` 
     : `<div class="av">${esc(name[0])}</div>`;
 
-  // عرض الولاية والمنطقة إن وجدت
   const locationStr = [r.state, r.city, r.area].filter(Boolean).join(' - ');
 
-  // تم إضافة class="call" لزر الاتصال هنا
   return `<article class="card"><div class="top">${avatarHtml}<div><h3>${name}${badge}</h3><span class="tag">${esc(r.profession)}</span></div>${d}</div><p class="bio">${esc(r.bio||"")}</p><p class="bio">📍 ${esc(locationStr)}</p><div class="acts">${ph?`<a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/${ph}?text=${msg}">واتساب</a><a href="tel:+${ph}" class="call">اتصال</a>`:""}</div></article>`;
 }
 
@@ -160,7 +159,6 @@ async function authSubmit(){
 
 async function openProfile(){
   mine=null;pos=null;selectedFile=null;
-  // تعبئة قائمة الولايات في نافذة التسجيل
   $("#rs").innerHTML = '<option value="">اختر الولاية</option>' + SUDAN_STATES.map(s => `<option>${esc(s)}</option>`).join("");
   
   const {data,error}=await db.from("providers").select("*").eq("user_id",user.id).maybeSingle();
@@ -176,7 +174,6 @@ async function openProfile(){
   $("#regTitle").textContent=mine?"تعديل بياناتك":"استكمال بياناتك";
   $("#delBtn").hidden=!mine;
   
-  // عرض الصورة الحالية إن وجدت
   const prev = $("#avatarPreview");
   if(mine?.avatar_url){ prev.innerHTML = `<img src="${mine.avatar_url}">`; }
   else { prev.innerHTML = "صورة"; }
@@ -189,7 +186,6 @@ async function save(){
   let phone=$("#rt").value.replace(/\D/g,"");
   if(/^0\d{9}$/.test(phone))phone="249"+phone.slice(1);
   
-  // مراجعة (1) التحقق من المدخلات
   if(name.length<2)return toast("اكتب اسمك");
   if(profession.length<2)return toast("اكتب مهنتك");
   if(!/^\d{9,15}$/.test(phone))return toast("رقم واتساب غير صحيح");
@@ -202,14 +198,12 @@ async function save(){
 
   let avatar_url = mine?.avatar_url || null;
 
-  // مراجعة (4) رفع الصورة مع حماية ضد الفشل
   if(selectedFile) {
       const fileExt = selectedFile.name.split('.').pop();
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
       const { data: uploadData, error: uploadError } = await db.storage.from('avatars').upload(fileName, selectedFile);
       
       if(uploadError) {
-          // بدلاً من إيقاف الحفظ، نعرض تنبيهاً ونكمل بدون صورة
           console.error("Upload Error:", uploadError);
           toast("تنبيه: تعذر رفع الصورة، سيتم حفظ البيانات بدونها.");
       } else {
@@ -224,7 +218,6 @@ async function save(){
   
   const rec={name,profession,phone,state,city,area,bio,lat:pos.lat,lng:pos.lng,avatar_url,username};
   
-  // مراجعة (3) حفظ أو تعديل البيانات
   const result=mine
     ?await db.from("providers").update(rec).eq("user_id",user.id)
     :await db.from("providers").insert({...rec,user_id:user.id});
@@ -233,7 +226,6 @@ async function save(){
   
   if(result.error){ console.error(result.error); return toast("تعذّر الحفظ: "+result.error.message); }
   
-  // مراجعة (5) إغلاق النافذة وتحديث البيانات
   $("#regDlg").close();toast("تم الحفظ بنجاح");await load();
 }
 
@@ -246,7 +238,6 @@ async function del(){
 
 async function logout(){await db.auth.signOut();user=null;mine=null;$("#regDlg").close();updateAccountButton();toast("تم تسجيل الخروج")}
 
-// مستمع لحدث اختيار الصورة
 document.addEventListener("change", e => {
     if(e.target.id === "rf") {
         const file = e.target.files[0];
@@ -257,20 +248,17 @@ document.addEventListener("change", e => {
             reader.readAsDataURL(file);
         }
     }
-    if(e.target.id === "state") render();
-    if(e.target.id === "city") render();
 });
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
-  const a=b.dataset.a,v=b.dataset.v;
+  const a=b.dataset.a;
   if(a==="theme")setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
   else if(a==="account")openAccount();
   else if(a==="show-login")setAuthMode("login");
   else if(a==="show-signup")setAuthMode("signup");
   else if(a==="auth-submit")authSubmit();
   else if(a==="near")getPos(p=>{me=p;b.textContent="تم تحديد موقعك";render()},()=>{b.textContent="الأقرب إليّ"});
-  else if(a==="chip"){prof=v;render();}
   else if(a==="close")b.closest("dialog")?.close();
   else if(a==="pos")getPos(p=>{pos=p;$("#rm").textContent="تم تحديد الموقع"});
   else if(a==="save")save();
@@ -278,26 +266,28 @@ document.addEventListener("click",e=>{
   else if(a==="logout")logout();
 });
 
+// مستمعات البحث
 $("#q").addEventListener("input",render);
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter")render()});
-$("#city").addEventListener("change",render);
+
+// مستمع زر مسح البحث
+$("#clearSearch").addEventListener("click", () => {
+    $("#q").value = "";
+    render();
+    $("#q").focus();
+});
 
 initAuth().then(load);
 
-// تسجيل التطبيق ليعمل كتطبيق هاتف ويكتشف التحديثات
+// تسجيل PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(registration => {
-      registration.update(); // التحقق من وجود تحديثات
+      registration.update();
     }).catch(err => console.error('فشل تسجيل Service Worker:', err));
   });
-
-  // إعادة تحميل الصفحة تلقائياً عند تفعيل التحديث الجديد
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!refreshing) {
-      refreshing = true;
-      window.location.reload();
-    }
+    if (!refreshing) { refreshing = true; window.location.reload(); }
   });
 }
