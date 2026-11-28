@@ -10,7 +10,6 @@
 <meta property="og:description" content="المنصة التي تجمع أصحاب الخبرة والحرف في حيّك، من الأقرب إليك.">
 <meta property="og:image" content="hero-bg.jpg">
 <meta property="og:type" content="website">
-<!-- إعدادات تطبيق الهاتف (PWA) -->
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -27,10 +26,8 @@
       <img src="icon.png" alt="شعار قريب" style="width: 38px; height: 38px; border-radius: 8px; object-fit: cover;">
       <span>قريب</span>
     </a>
-    
     <nav class="nav-links">
       <a href="./">الرئيسية</a>
-      <!-- القائمة المنسدلة للمنصة -->
       <div class="dropdown">
         <a href="#" class="drop-btn">عن المنصة ▾</a>
         <div class="dropdown-content">
@@ -38,7 +35,6 @@
           <a href="#how-it-works">كيف يعمل الموقع؟</a>
         </div>
       </div>
-      <!-- القائمة المنسدلة للتواصل -->
       <div class="dropdown">
         <a href="#" class="drop-btn">تواصل معنا ▾</a>
         <div class="dropdown-content">
@@ -47,7 +43,6 @@
         </div>
       </div>
     </nav>
-
     <div class="tools">
       <button class="ic" data-a="theme" aria-label="تبديل الوضع الليلي"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button class="btn gold" id="accountBtn" data-a="account">تسجيل الدخول</button>
@@ -60,10 +55,8 @@
     <p class="eyebrow">منصة أهل الحي</p>
     <h1>الصناعي الذي تبحث عنه… <em>أقرب مما تظن</em></h1>
     <p class="sub">كهرباء، سباكة، نجارة، فرن، وحرف كثيرة. اختر مهنتك، وسنرتّب لك الأقرب فالأقرب.</p>
-    
-    <!-- قسم الإحصائيات -->
     <div class="stats-bar">
-      <div class="stat-item"><span id="stat-users">0</span> <small>حرفي مسجل</small></div>
+      <div class="stat-item"><span id="stat-users">0</span> <small>مستخدمين</small></div>
       <div class="stat-item"><span id="stat-visits">0</span> <small>زيارة للموقع</small></div>
     </div>
   </div>
@@ -73,17 +66,15 @@
 <main class="wrap">
   <section class="panel" aria-label="البحث">
     <div class="srow">
-      <input id="q" type="search" placeholder="ابحث بالاسم أو المهنة…" maxlength="60" autocomplete="off">
-      <select id="state" aria-label="الولاية"><option value="">كل الولايات</option></select>
-      <select id="city" aria-label="المدينة"><option value="">كل المدن</option></select>
+      <div class="search-wrap">
+        <input id="q" type="search" placeholder="ابحث بالاسم، المهنة، أو المدينة... (مثال: سباك الخرطوم)" maxlength="60" autocomplete="off">
+        <button id="clearSearch" class="clear-btn" style="display:none;" aria-label="مسح البحث">✕</button>
+      </div>
       <button class="btn" id="near" data-a="near">الأقرب إليّ</button>
     </div>
-    <div class="recent" id="recent"></div>
   </section>
 
-  <div class="chips" id="chips" role="tablist"></div>
   <p class="info" id="info" aria-live="polite"></p>
-  
   <div class="grid" id="list"></div>
 
   <section class="cta">
@@ -92,7 +83,6 @@
     <button class="btn" data-a="account">ابدأ التسجيل</button>
   </section>
 
-  <!-- قسم عن الموقع -->
   <section id="about" class="info-section">
     <h2>عن منصة قريب</h2>
     <p>منصة "قريب" هي منصتك الأولى للوصول إلى أصحاب الحرف والمهن المختلفة في حيّك ومدينتك بكل سهولة. هدفنا هو ربط أصحاب الخبرة بالزبائن بأسرع وقت وأقل جهد، مع توفير تجربة بحث ذكية تعتمد على الموقع الجغرافي.</p>
@@ -100,7 +90,7 @@
 
   <section id="how-it-works" class="info-section">
     <h2>كيف يعمل الموقع؟</h2>
-    <p>1. ابحث عن المهنة التي تحتاجها (مثلاً: سباك).<br>2. حدد ولايتك ومدينتك لتظهر لك النتائج الأقرب.<br>3. اضغط على زر "واتساب" للتواصل المباشر مع صاحب الحرفة.<br>4. إذا كنت صاحب حرفة، اضغط على "ابدأ التسجيل" لعرض خدماتك مجاناً للجميع.</p>
+    <p>1. ابحث عن المهنة التي تحتاجها (مثلاً: سباك) أو اسم الشخص.<br>2. يمكنك كتابة المدينة أو الولاية مع المهنة للحصول على نتائج أدق.<br>3. اضغط على زر "واتساب" للتواصل المباشر مع صاحب الحرفة.<br>4. إذا كنت صاحب حرفة، اضغط على "ابدأ التسجيل" لعرض خدماتك مجاناً للجميع.</p>
   </section>
 </main>
 
@@ -112,7 +102,6 @@
       <p>تصميم وبرمجة: <strong>محمد عبد الكريم محمد الامام</strong></p>
       <p class="small">© 2026 جميع الحقوق محفوظة</p>
     </div>
-    
     <div class="f-contact">
       <h4>تواصل معنا</h4>
       <a href="https://wa.me/249923208354" target="_blank" class="f-btn wa-btn">
@@ -127,7 +116,7 @@
   </div>
 </footer>
 
-<!-- النوافذ المنبثقة (Dialog) -->
+<!-- النوافذ المنبثقة -->
 <dialog id="authDlg">
   <div class="f">
     <h2 id="authTitle">تسجيل الدخول</h2>
