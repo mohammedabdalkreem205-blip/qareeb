@@ -119,17 +119,25 @@ function setAuthMode(mode){
   $("#confirmPasswordLabel").hidden=mode!=="signup";
   $("#authMsg").textContent="";
 
-  // إضافة كلاس active للزر النشط
+  // إضافة حماية: إذا كانت الأزرار موجودة، قم بتلوينها
   const loginBtn = document.querySelector('[data-a="show-login"]');
   const signupBtn = document.querySelector('[data-a="show-signup"]');
   
-  if(mode === 'login') {
-      loginBtn.classList.add('active');
-      signupBtn.classList.remove('active');
-  } else {
-      signupBtn.classList.add('active');
-      loginBtn.classList.remove('active');
+  if(loginBtn && signupBtn) {
+      if(mode === 'login') {
+          loginBtn.classList.add('active');
+          signupBtn.classList.remove('active');
+      } else {
+          signupBtn.classList.add('active');
+          loginBtn.classList.remove('active');
+      }
   }
+}
+
+async function openAccount(){
+  if(!db)return toast("إعداد Supabase غير متاح");
+  if(user){await openProfile();return}
+  setAuthMode("login");$("#authUsername").value="";$("#authPassword").value="";$("#authPasswordConfirm").value="";$("#authDlg").showModal();
 }
 
 async function authSubmit(){
