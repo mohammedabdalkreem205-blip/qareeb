@@ -16,7 +16,7 @@ async function checkAuth() {
         return;
     }
     
-    $("#adminName").textContent = "مرحباً، " + session.user.user_metadata.username;
+$("#adminName").textContent = "مرحباً، " + (session.user.user_metadata?.username || 'المدير');
     
     // تعبئة قائمة الولايات في نافذة التعديل
     $("#editState").innerHTML = SUDAN_STATES.map(s => `<option>${s}</option>`).join("");
