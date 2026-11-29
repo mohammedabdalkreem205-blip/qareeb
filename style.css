@@ -163,3 +163,51 @@ dialog::backdrop { background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
   .hero h1 { font-size: 2rem; }
 }
 @media(prefers-reduced-motion:reduce) { * { animation: none !important; transition: none !important; } }
+/* --- إصلاح ألوان النوافذ المنبثقة --- */
+dialog input, dialog select, dialog textarea {
+  background: var(--bg) !important;
+  color: var(--ink) !important;
+  border: 1px solid #ccc !important; /* حدود واضحة في الوضع النهاري */
+  border-radius: 8px;
+  padding: 12px;
+  width: 100%;
+  transition: all 0.3s;
+}
+
+[data-theme="dark"] dialog input, 
+[data-theme="dark"] dialog select, 
+[data-theme="dark"] dialog textarea {
+  border: 1px solid var(--line) !important; /* حدود داكنة في الوضع الليلي */
+}
+
+dialog input:focus, dialog select:focus, dialog textarea:focus {
+  border-color: var(--gold) !important;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(201,155,70,0.2);
+}
+
+/* إصلاح شكل أزرار التبويب (تسجيل الدخول / حساب جديد) */
+#authTabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#authTabs .btn {
+  flex: 1;
+  background: var(--chip);
+  color: var(--mute);
+  border: 1px solid transparent;
+  opacity: 0.6;
+  transition: all 0.3s ease;
+}
+
+/* الزر النشط يصبح لونه غامقاً وواضحاً */
+#authTabs .btn.active {
+  background: var(--nile);
+  color: #fff;
+  opacity: 1;
+  border-color: var(--nile);
+  box-shadow: 0 4px 10px rgba(14,77,87,0.2);
+  font-weight: 700;
+}
