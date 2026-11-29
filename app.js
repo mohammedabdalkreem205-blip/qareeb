@@ -118,12 +118,18 @@ function setAuthMode(mode){
   $("#authSubmit").textContent=mode==="signup"?"إنشاء الحساب":"دخول";
   $("#confirmPasswordLabel").hidden=mode!=="signup";
   $("#authMsg").textContent="";
-}
 
-async function openAccount(){
-  if(!db)return toast("إعداد Supabase غير متاح");
-  if(user){await openProfile();return}
-  setAuthMode("login");$("#authUsername").value="";$("#authPassword").value="";$("#authPasswordConfirm").value="";$("#authDlg").showModal();
+  // إضافة كلاس active للزر النشط
+  const loginBtn = document.querySelector('[data-a="show-login"]');
+  const signupBtn = document.querySelector('[data-a="show-signup"]');
+  
+  if(mode === 'login') {
+      loginBtn.classList.add('active');
+      signupBtn.classList.remove('active');
+  } else {
+      signupBtn.classList.add('active');
+      loginBtn.classList.remove('active');
+  }
 }
 
 async function authSubmit(){
