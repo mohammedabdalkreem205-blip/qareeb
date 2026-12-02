@@ -12,6 +12,10 @@ const SUDAN_STATES = ["الخرطوم", "الجزيرة", "البحر الأحم
 
 let rows=[], me=null, user=null, pos=null, mine=null, authMode="login", selectedFile=null;
 
+// متغيرات التقييمات
+let currentProviderId = null;
+let currentRating = 0;
+
 const norm=s=>String(s||"").toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
 const clean=s=>String(s||"").replace(/\s+/g," ").trim();
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3000)}
@@ -23,7 +27,8 @@ setTheme(ls.get("q_theme",matchMedia("(prefers-color-scheme: dark)").matches?"da
 
 async function load(){
   if(db){
-    const {data,error,count}=await db.from("providers").select("id,name,profession,phone,city,state,area,bio,lat,lng,avatar_url,verified,hidden", { count: 'exact' }).eq("hidden",false).order("created_at",{ascending:false}).limit(1000);
+    // جلب البيانات مع التقييمات
+    const {data,error,count}=await db.from("providers").select("id,name,profession,phone,city,state,area,bio,lat,lng,avatar_url,verified,hidden, reviews(rating)", { count: 'exact' }).eq("hidden",false).order("created_at",{ascending:false}).limit(1000);
     if(error){toast("تعذّر تحميل البيانات");rows=[]}else rows=data||[];
     
     if(count !== null) {
@@ -50,27 +55,16 @@ function render(){
   const queryText = $("#q").value.trim();
   const searchWords = norm(queryText).split(" ").filter(w => w.length > 0);
   
-  // إظهار/إخفاء زر المسح (X)
   $("#clearSearch").style.display = queryText.length > 0 ? "block" : "none";
 
   let L=rows.filter(r=>{
       if (searchWords.length === 0) return true;
-      
-      // تجميع بيانات الشخص في نص واحد للبحث الشامل
       const fullText = norm(
-          (r.name||"") + " " + 
-          (r.profession||"") + " " + 
-          (r.bio||"") + " " + 
-          (r.state||"") + " " + 
-          (r.city||"") + " " + 
-          (r.area||"")
+          (r.name||"") + " " + (r.profession||"") + " " + (r.bio||"") + " " + (r.state||"") + " " + (r.city||"") + " " + (r.area||"")
       );
-      
-      // التأكد من وجود كل كلمة (بدون ترتيب)
       return searchWords.every(word => fullText.includes(word));
   });
   
-  // ترتيب حسب الأقرب (إذا حدد المستخدم موقعه)
   if(me)L=L.map(r=>({...r,dist:km(me.lat,me.lng,r.lat,r.lng)})).sort((a,b)=>a.dist-b.dist);
   
   $("#info").textContent=(me?"مرتّبة من الأقرب إليك • ":"")+L.length+" نتيجة";
@@ -90,7 +84,32 @@ function card(r){
 
   const locationStr = [r.state, r.city, r.area].filter(Boolean).join(' - ');
 
-  return `<article class="card"><div class="top">${avatarHtml}<div><h3>${name}${badge}</h3><span class="tag">${esc(r.profession)}</span></div>${d}</div><p class="bio">${esc(r.bio||"")}</p><p class="bio">📍 ${esc(locationStr)}</p><div class="acts">${ph?`<a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/${ph}?text=${msg}">واتساب</a><a href="tel:+${ph}" class="call">اتصال</a>`:""}</div></article>`;
+  // حساب التقييمات
+  let ratingHtml = `<span style="color:var(--mute); font-size:0.85rem;">جديد</span>`;
+  if (r.reviews && r.reviews.length > 0) {
+    const sum = r.reviews.reduce((acc, curr) => acc + curr.rating, 0);
+    const avg = (sum / r.reviews.length).toFixed(1);
+    ratingHtml = `<span style="color:var(--gold); font-weight:700; font-size:0.9rem;">⭐ ${avg}</span> <span style="color:var(--mute); font-size:0.8rem;">(${r.reviews.length})</span>`;
+  }
+
+  return `<article class="card">
+    <div class="top">${avatarHtml}
+      <div>
+        <h3>${name}${badge}</h3>
+        <div style="display:flex; gap:10px; align-items:center; margin-top:4px;">
+          <span class="tag">${esc(r.profession)}</span>
+          ${ratingHtml}
+        </div>
+      </div>
+      ${d}
+    </div>
+    <p class="bio">${esc(r.bio||"")}</p>
+    <p class="bio">📍 ${esc(locationStr)}</p>
+    <div class="acts">
+      ${ph?`<a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/${ph}?text=${msg}">واتساب</a><a href="tel:+${ph}" class="call">اتصال</a>`:""}
+      <button class="btn ghost" style="flex:0 0 45px; padding:0; font-size: 1.2rem;" onclick="openReviews('${r.id}', '${name}')" title="التقييمات">⭐</button>
+    </div>
+  </article>`;
 }
 
 function getPos(ok,fail){
@@ -119,7 +138,6 @@ function setAuthMode(mode){
   $("#confirmPasswordLabel").hidden=mode!=="signup";
   $("#authMsg").textContent="";
 
-  // إضافة حماية: إذا كانت الأزرار موجودة، قم بتلوينها
   const loginBtn = document.querySelector('[data-a="show-login"]');
   const signupBtn = document.querySelector('[data-a="show-signup"]');
   
@@ -280,11 +298,8 @@ document.addEventListener("click",e=>{
   else if(a==="logout")logout();
 });
 
-// مستمعات البحث
 $("#q").addEventListener("input",render);
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter")render()});
-
-// مستمع زر مسح البحث
 $("#clearSearch").addEventListener("click", () => {
     $("#q").value = "";
     render();
@@ -292,6 +307,128 @@ $("#clearSearch").addEventListener("click", () => {
 });
 
 initAuth().then(load);
+
+// ==========================================
+// --- إدارة نظام التقييمات ---
+// ==========================================
+
+window.openReviews = async (providerId, providerName) => {
+    currentProviderId = providerId;
+    currentRating = 0;
+    $("#revComment").value = "";
+    updateStars(0);
+    
+    const dlg = $("#reviewsDlg");
+    dlg.style.display = "block";
+    dlg.showModal();
+
+    const { data, error } = await db.from("reviews")
+        .select("rating, comment, created_at, user_id")
+        .eq("provider_id", providerId)
+        .order("created_at", { ascending: false });
+
+    const list = $("#revList");
+    list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--mute);">جاري التحميل...</div>';
+
+    if (error) {
+        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--red);">حدث خطأ في تحميل التقييمات</div>';
+        return;
+    }
+
+    const total = data.length;
+    let avg = 0;
+    if (total > 0) {
+        const sum = data.reduce((acc, curr) => acc + curr.rating, 0);
+        avg = (sum / total).toFixed(1);
+    }
+
+    $("#revAvgScore").textContent = total > 0 ? avg : "0.0";
+    $("#revCount").textContent = total > 0 ? `${total} مراجعة` : "لا توجد مراجعات بعد";
+    
+    const fullStars = Math.round(avg);
+    $("#revStarsDisplay").innerHTML = "★".repeat(fullStars) + "☆".repeat(5 - fullStars);
+
+    if (total === 0) {
+        list.innerHTML = '<div style="text-align:center; padding:20px; color:var(--mute);">كن أول من يضيف تقييماً!</div>';
+    } else {
+        list.innerHTML = data.map(rev => {
+            const userName = "مستخدم " + rev.user_id.substring(0, 3);
+            const date = new Date(rev.created_at).toLocaleDateString('ar-EG');
+            return `
+            <div class="rev-item">
+                <div class="rev-item-top">
+                    <span class="rev-user">${userName}</span>
+                    <span class="rev-date">${date}</span>
+                </div>
+                <div class="rev-item-stars">${"★".repeat(rev.rating)}${"☆".repeat(5-rev.rating)}</div>
+                ${rev.comment ? `<div class="rev-text">${esc(rev.comment)}</div>` : ""}
+            </div>`;
+        }).join("");
+    }
+
+    if (user) {
+        $("#revFormWrap").style.display = "block";
+        $("#revLoginMsg").style.display = "none";
+    } else {
+        $("#revFormWrap").style.display = "none";
+        $("#revLoginMsg").style.display = "block";
+    }
+};
+
+document.querySelectorAll('#revStarInput span').forEach(star => {
+    star.addEventListener('click', (e) => {
+        currentRating = parseInt(e.target.dataset.val);
+        updateStars(currentRating);
+    });
+    star.addEventListener('mouseenter', (e) => {
+        updateStars(parseInt(e.target.dataset.val));
+    });
+});
+document.getElementById('revStarInput').addEventListener('mouseleave', () => {
+    updateStars(currentRating);
+});
+
+function updateStars(val) {
+    document.querySelectorAll('#revStarInput span').forEach(star => {
+        if (parseInt(star.dataset.val) <= val) {
+            star.classList.add('active');
+        } else {
+            star.classList.remove('active');
+        }
+    });
+}
+
+window.submitReview = async () => {
+    if (!currentRating) return toast("الرجاء اختيار عدد النجوم أولاً");
+    if (!user) return toast("يجب تسجيل الدخول أولاً");
+
+    const btn = $("#revSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "جاري الإرسال...";
+
+    const comment = $("#revComment").value.trim();
+
+    const { error } = await db.from("reviews").upsert({
+        provider_id: currentProviderId,
+        user_id: user.id,
+        rating: currentRating,
+        comment: comment
+    }, { onConflict: 'provider_id, user_id' });
+
+    btn.disabled = false;
+    btn.textContent = "إرسال التقييم";
+
+    if (error) {
+        toast("حدث خطأ: " + error.message);
+    } else {
+        toast("تم إرسال تقييمك بنجاح! شكراً لك.");
+        $("#revComment").value = "";
+        updateStars(0);
+        currentRating = 0;
+        openReviews(currentProviderId);
+        load(); 
+    }
+};
 
 // تسجيل PWA
 if ('serviceWorker' in navigator) {
