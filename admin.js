@@ -10,16 +10,21 @@ async function checkAuth() {
     if (!db) return;
     const { data: { session } } = await db.auth.getSession();
     
+    // التحقق من أن المستخدم هو الأدمن
     if (!session || session.user.email !== ADMIN_EMAIL) {
         alert("عذراً، هذه الصفحة مخصصة للإدارة فقط!");
         window.location.href = 'index.html';
         return;
     }
     
-$("#adminName").textContent = "مرحباً، " + (session.user.user_metadata?.username || 'المدير');
+    // عرض اسم الأدمن (مع حماية ضد الأخطاء)
+    $("#adminName").textContent = "مرحباً، " + (session.user.user_metadata?.username || 'المدير');
     
-    // تعبئة قائمة الولايات في نافذة التعديل
-    $("#editState").innerHTML = SUDAN_STATES.map(s => `<option>${s}</option>`).join("");
+    // تعبئة قائمة الولايات في نافذة التعديل (مع حماية)
+    const stateSelect = $("#editState");
+    if (stateSelect) {
+        stateSelect.innerHTML = SUDAN_STATES.map(s => `<option>${s}</option>`).join("");
+    }
     
     loadData();
 }
@@ -40,11 +45,6 @@ async function loadData() {
     
     allUsers = data || [];
     
-    // إذا كانت البيانات فارغة حقاً
-    if (allUsers.length === 0) {
-        alert("تنبيه: قاعدة البيانات متصلة بنجاح، ولكن لا يوجد أي مستخدمين مسجلين حتى الآن!");
-    }
-
     $("#totalUsers").textContent = allUsers.length;
     $("#verifiedUsers").textContent = allUsers.filter(u => u.verified).length;
     
@@ -102,14 +102,13 @@ $("#saveEditBtn").addEventListener("click", async () => {
     const updatedData = {
         name: $("#editName").value.trim(),
         profession: $("#editProf").value.trim(),
-        phone: $("#editPhone").value.replace(/\D/g, ""), // إزالة أي رموز
+        phone: $("#editPhone").value.replace(/\D/g, ""),
         state: $("#editState").value,
         city: $("#editCity").value.trim(),
         area: $("#editArea").value.trim(),
         bio: $("#editBio").value.trim()
     };
 
-    // معالجة رقم الهاتف (إضافة 249 إذا بدأ بـ 0)
     if (/^0\d{9}$/.test(updatedData.phone)) {
         updatedData.phone = "249" + updatedData.phone.slice(1);
     }
@@ -125,7 +124,7 @@ $("#saveEditBtn").addEventListener("click", async () => {
         alert("حدث خطأ أثناء الحفظ: " + error.message);
     } else {
         $("#editUserDlg").close();
-        loadData(); // إعادة تحميل الجدول بالبيانات الجديدة
+        loadData();
         alert("تم حفظ بيانات المستخدم بنجاح!");
     }
 });
