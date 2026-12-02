@@ -118,7 +118,9 @@
   </div>
 </footer>
 
-<!-- النوافذ المنبثقة -->
+<!-- ================= النوافذ المنبثقة (يجب أن تكون جميعها هنا، خارج بعضها البعض) ================= -->
+
+<!-- 1. نافذة تسجيل الدخول -->
 <dialog id="authDlg">
   <div class="f">
     <h2 id="authTitle">تسجيل الدخول</h2>
@@ -135,6 +137,7 @@
   </div>
 </dialog>
 
+<!-- 2. نافذة استكمال البيانات -->
 <dialog id="regDlg">
   <div class="f">
     <h2 id="regTitle">استكمال بياناتك</h2>
@@ -155,6 +158,41 @@
     <div class="row"><button class="btn ghost" data-a="pos" type="button">حدّد موقعي</button><span class="msg" id="rm">لم يُحدَّد الموقع</span></div>
     <div class="row"><button class="btn" data-a="save" style="flex:1">حفظ</button><button class="btn ghost" data-a="close" type="button">إلغاء</button></div>
     <div class="row"><button class="del" id="delBtn" data-a="del" hidden>حذف حسابي نهائياً</button><button class="del" data-a="logout" type="button">تسجيل الخروج</button></div>
+  </div>
+</dialog>
+
+<!-- 3. نافذة التقييمات (تصميم عالمي) -->
+<dialog id="reviewsDlg" class="reviews-dialog">
+  <div class="rev-header">
+    <button class="rev-close" onclick="document.getElementById('reviewsDlg').close()">✕</button>
+    <h2>تقييمات العملاء</h2>
+    <div class="rev-summary">
+      <div class="rev-big-score" id="revAvgScore">0.0</div>
+      <div class="rev-stars-wrap">
+        <div class="rev-stars-display" id="revStarsDisplay">★★★★★</div>
+        <div class="rev-count" id="revCount">0 مراجعة</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rev-list" id="revList">
+    <!-- سيتم تحميل التقييمات هنا -->
+  </div>
+
+  <div class="rev-form-wrap" id="revFormWrap">
+    <h3>أضف تقييمك</h3>
+    <div class="rev-star-input" id="revStarInput">
+      <span data-val="1">★</span>
+      <span data-val="2">★</span>
+      <span data-val="3">★</span>
+      <span data-val="4">★</span>
+      <span data-val="5">★</span>
+    </div>
+    <textarea id="revComment" placeholder="اكتب تجربتك مع هذا الحرفي (اختياري)..." rows="3"></textarea>
+    <button class="btn" id="revSubmitBtn" onclick="submitReview()">إرسال التقييم</button>
+  </div>
+  <div class="rev-login-msg" id="revLoginMsg" style="display:none;">
+    يجب <a href="#" onclick="document.getElementById('reviewsDlg').close(); openAccount();">تسجيل الدخول</a> لإضافة تقييم.
   </div>
 </dialog>
 
